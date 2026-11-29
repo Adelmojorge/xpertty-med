@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Kanban, Users, CalendarDays, Wallet, FileText, UserCog, Workflow, Sparkles, Settings, LogOut, Menu, X, FlaskConical, ChevronsUpDown } from 'lucide-react'
+import { LayoutDashboard, Kanban, Users, CalendarDays, Wallet, FileText, UserCog, Workflow, Sparkles, Settings, LogOut, KeyRound, Menu, X, FlaskConical, ChevronsUpDown } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
-import { db, isDemo, hasBackend, exitDemo } from '../data/source'
+import { db, isDemo, hasBackend, exitDemo, setRecovering } from '../data/source'
 import { ROLE_LABEL, type Perm } from '../lib/permissions'
 import { Logo, cx } from './ui'
 
@@ -20,7 +20,7 @@ const NAV: { to: string; label: string; icon: any; perm?: Perm }[] = [
 ]
 
 export default function Layout() {
-  const { user, clinic, clinics, member, setClinicId, can } = useAuth()
+  const { user, clinic, clinics, member, setClinicId, can, refresh } = useAuth()
   const [open, setOpen] = useState(false)
   const nav = useNavigate()
   const items = NAV.filter((n) => !n.perm || can(n.perm))
@@ -50,6 +50,7 @@ export default function Layout() {
         <div className="flex items-center gap-3 rounded-lg px-2 py-2">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-go font-bold text-navy-950">{(member?.full_name ?? user?.email ?? '?')[0]}</div>
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{member?.full_name ?? user?.email}</p><p className="truncate text-xs text-white/50">{member ? ROLE_LABEL[member.role] : ''}</p></div>
+          <button onClick={() => { setRecovering(true); refresh() }} title="Alterar palavra-passe" className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white"><KeyRound className="h-4 w-4" /></button>
           <button onClick={() => db.signOut()} title="Terminar sessão" className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white"><LogOut className="h-4 w-4" /></button>
         </div>
       </div>

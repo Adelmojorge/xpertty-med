@@ -5,6 +5,8 @@ import { Spinner, ToastProvider } from './components/ui'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Landing from './pages/Landing'
+import NewPassword from './pages/NewPassword'
+import { isRecovering } from './data/source'
 import Onboarding from './pages/Onboarding'
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -29,6 +31,7 @@ function Gate() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
+  if (isRecovering()) return <NewPassword />
   if (!clinic) return <Routes><Route path="*" element={<Onboarding />} /></Routes>
   return (
     <Suspense fallback={<Spinner />}>

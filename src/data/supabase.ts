@@ -2,7 +2,11 @@ import { createClient } from '@supabase/supabase-js'
 import type { DataSource, Filter } from './source'
 
 export function createSupabaseSource(url: string, key: string): DataSource {
-  const sb = createClient(url, key)
+  // Link de recuperação: o Supabase devolve #access_token=...&type=recovery. Marca o modo de recuperação
+  // antes de o cliente consumir o hash, para a app mostrar o ecrã "Nova palavra-passe".
+  if (/type=recovery/.test(location.hash)) { try { sessionStorage.setItem('xpertty-recovery', '1') } catch { /* */ } }
+  const sb = createClient(url, key, { auth: { flowType: 'implicit', detectSessionInUrl: true } })
+  sb.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') { try { sessionStorage.setItem('xpertty-recovery', '1') } catch { /* */ } } })
   const apply = (q: any, f?: Filter) => {
     if (!f) return q
     for (const [k, v] of Object.entries(f.eq ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v)
@@ -28,6 +32,10 @@ export function createSupabaseSource(url: string, key: string): DataSource {
       return { needsConfirmation: !r.session }
     },
     async signOut() { await sb.auth.signOut() },
+    async resetPassword(email) {
+      ok(await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}/` }) as any)
+    },
+    async updatePassword(password) { ok(await sb.auth.updateUser({ password }) as any) },
     onAuth(cb) { const { data } = sb.auth.onAuthStateChange(() => cb()); return () => data.subscription.unsubscribe() },
     async list<T>(table: string, f?: Filter) { return ok(await apply(sb.from(table).select('*'), f)) as T[] },
     async insert<T>(table: string, row: Record<string, unknown>) { return ok(await sb.from(table).insert(row).select().single()) as T },

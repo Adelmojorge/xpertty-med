@@ -8,13 +8,19 @@ import { dbError } from '../lib/format'
 import { Button, ErrorBox, Field, Input, Logo, Tabs } from '../components/ui'
 
 export default function Login({ initial = 'in' }: { initial?: 'in' | 'up' }) {
-  const [mode, setMode] = useState<'in' | 'up'>(initial)
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(initial)
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [name, setName] = useState('')
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [info, setInfo] = useState<string | null>(null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr(null); setInfo(null)
     if (!/^\S+@\S+\.\S+$/.test(email)) return setErr('Indique um email válido.')
+    if (mode === 'forgot') {
+      setBusy(true)
+      try { await db.resetPassword(email); setInfo('Se existir uma conta com este email, enviámos um link para redefinir a palavra-passe. Verifique também a pasta de spam.') }
+      catch (e) { setErr(dbError(e)) } finally { setBusy(false) }
+      return
+    }
     if (password.length < (mode === 'up' ? 8 : 1)) return setErr(mode === 'up' ? 'A palavra-passe deve ter pelo menos 8 caracteres.' : 'Indique a palavra-passe.')
     if (mode === 'up' && name.trim().length < 2) return setErr('Indique o seu nome.')
     setBusy(true)
@@ -47,16 +53,18 @@ export default function Login({ initial = 'in' }: { initial?: 'in' | 'up' }) {
       <section className="flex items-center justify-center bg-white px-6 py-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center justify-between"><Link to="/" className="lg:hidden"><Logo /></Link><Link to="/" className="ml-auto text-xs font-semibold text-ink-500 hover:text-navy">← Voltar ao site</Link></div>
-          <h2 className="text-2xl font-extrabold text-ink-900">{mode === 'in' ? 'Bem-vindo de volta' : 'Criar conta'}</h2>
-          <p className="mt-1 text-sm text-ink-500">{mode === 'in' ? 'Entre para gerir a sua clínica.' : 'Depois registamos a sua clínica em 1 minuto.'}</p>
-          <div className="mt-6"><Tabs value={mode} onChange={(v) => { setMode(v); setErr(null) }} items={[{ id: 'in', label: 'Entrar' }, { id: 'up', label: 'Criar conta' }]} /></div>
+          <h2 className="text-2xl font-extrabold text-ink-900">{mode === 'in' ? 'Bem-vindo de volta' : mode === 'up' ? 'Criar conta' : 'Recuperar acesso'}</h2>
+          <p className="mt-1 text-sm text-ink-500">{mode === 'in' ? 'Entre para gerir a sua clínica.' : mode === 'up' ? 'Depois registamos a sua clínica em 1 minuto.' : 'Indique o email da sua conta. Enviamos um link para criar uma nova palavra-passe.'}</p>
+          {mode !== 'forgot' && <div className="mt-6"><Tabs value={mode} onChange={(v) => { setMode(v); setErr(null); setInfo(null) }} items={[{ id: 'in', label: 'Entrar' }, { id: 'up', label: 'Criar conta' }]} /></div>}
           <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
             {mode === 'up' && <Field label="Nome completo"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>}
             <Field label="Email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="nome@clinica.ao" /></Field>
-            <Field label="Palavra-passe" hint={mode === 'up' ? 'Mínimo de 8 caracteres.' : undefined}><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></Field>
+            {mode !== 'forgot' && <Field label="Palavra-passe" hint={mode === 'up' ? 'Mínimo de 8 caracteres.' : undefined}><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></Field>}
+            {mode === 'in' && <div className="-mt-2 text-right"><button type="button" onClick={() => { setMode('forgot'); setErr(null); setInfo(null) }} className="text-xs font-semibold text-navy hover:underline">Esqueceu a palavra-passe?</button></div>}
             {err && <ErrorBox message={err} />}
             {info && <div className="rounded-lg bg-go-50 p-3 text-sm text-go-700">{info}</div>}
-            <Button type="submit" loading={busy} className="w-full">{mode === 'in' ? 'Entrar' : 'Criar conta'}</Button>
+            <Button type="submit" loading={busy} className="w-full">{mode === 'in' ? 'Entrar' : mode === 'up' ? 'Criar conta' : 'Enviar link de recuperação'}</Button>
+            {mode === 'forgot' && <button type="button" onClick={() => { setMode('in'); setErr(null); setInfo(null) }} className="w-full text-center text-sm font-semibold text-ink-500 hover:text-navy">← Voltar a Entrar</button>}
           </form>
 
           {isDemo && (

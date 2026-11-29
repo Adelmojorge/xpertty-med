@@ -219,6 +219,16 @@ export function createDemoSource(): DataSource {
       return { needsConfirmation: false }
     },
     async signOut() { setSession(null) },
+    async resetPassword() {
+      await delay(0)
+      throw new Error(`No modo demonstração não são enviados emails. A palavra-passe das contas de demonstração é ${DEMO_PASSWORD}.`)
+    },
+    async updatePassword(password) {
+      await delay(0)
+      if (password.length < 8) throw new Error('A palavra-passe deve ter pelo menos 8 caracteres')
+      const u = store.users.find((x) => x.id === sessionUser); if (!u) throw new Error('Sessão inválida')
+      u.password = password; save()
+    },
     onAuth(cb) { listeners.add(cb); return () => { listeners.delete(cb) } },
     async list<T>(table: string, f?: Filter) {
       const rows = (store.t[table] ?? []).filter((r) => allowed(table, 'sel', r))
