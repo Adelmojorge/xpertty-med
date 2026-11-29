@@ -10,6 +10,11 @@ export default {
         go: { DEFAULT: '#00CC00', 700: '#067D06', 600: '#089408', 100: '#E3F9E3', 50: '#F1FCF1' },
         ink: { 900: '#0F172A', 700: '#334155', 500: '#64748B', 300: '#CBD5E1', 200: '#E2E8F0', 100: '#F1F5F9', 50: '#F8FAFC' },
       },
+      keyframes: {
+        marquee: { from: { transform: 'translateX(0)' }, to: { transform: 'translateX(-50%)' } },
+        fadein: { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'none' } },
+      },
+      animation: { marquee: 'marquee 40s linear infinite', 'marquee-slow': 'marquee 60s linear infinite', fadein: 'fadein .5s ease-out' },
       boxShadow: { card: '0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.06)' },
     },
   },

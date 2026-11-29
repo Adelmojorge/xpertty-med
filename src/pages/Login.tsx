@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { BarChart3, CalendarCheck2, MessageCircle, ShieldCheck, Sparkles } from 'lucide-react'
-import { db, isDemo } from '../data/source'
+import { db, isDemo, hasBackend, exitDemo } from '../data/source'
+import { Link } from 'react-router-dom'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../data/demo'
 import { ROLE_LABEL } from '../lib/permissions'
 import { dbError } from '../lib/format'
 import { Button, ErrorBox, Field, Input, Logo, Tabs } from '../components/ui'
 
-export default function Login() {
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+export default function Login({ initial = 'in' }: { initial?: 'in' | 'up' }) {
+  const [mode, setMode] = useState<'in' | 'up'>(initial)
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [name, setName] = useState('')
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [info, setInfo] = useState<string | null>(null)
 
@@ -29,7 +30,7 @@ export default function Login() {
       <section className="relative hidden overflow-hidden bg-navy-950 p-12 text-white lg:flex lg:flex-col">
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-navy/40 blur-3xl" />
         <div className="absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-go/20 blur-3xl" />
-        <Logo light />
+        <Link to="/" className="relative"><Logo light /></Link>
         <div className="relative mt-auto max-w-lg">
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-go">Gestão e crescimento para clínicas</p>
           <h1 className="text-4xl font-extrabold leading-tight">A sua clínica inteira, organizada num só sistema.</h1>
@@ -45,7 +46,7 @@ export default function Login() {
 
       <section className="flex items-center justify-center bg-white px-6 py-12">
         <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden"><Logo /></div>
+          <div className="mb-8 flex items-center justify-between"><Link to="/" className="lg:hidden"><Logo /></Link><Link to="/" className="ml-auto text-xs font-semibold text-ink-500 hover:text-navy">← Voltar ao site</Link></div>
           <h2 className="text-2xl font-extrabold text-ink-900">{mode === 'in' ? 'Bem-vindo de volta' : 'Criar conta'}</h2>
           <p className="mt-1 text-sm text-ink-500">{mode === 'in' ? 'Entre para gerir a sua clínica.' : 'Depois registamos a sua clínica em 1 minuto.'}</p>
           <div className="mt-6"><Tabs value={mode} onChange={(v) => { setMode(v); setErr(null) }} items={[{ id: 'in', label: 'Entrar' }, { id: 'up', label: 'Criar conta' }]} /></div>
@@ -60,7 +61,7 @@ export default function Login() {
 
           {isDemo && (
             <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <p className="text-xs font-bold text-amber-900">MODO DEMONSTRAÇÃO — dados fictícios</p>
+              <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-amber-900">MODO DEMONSTRAÇÃO — dados fictícios</p>{hasBackend && <button onClick={exitDemo} className="text-xs font-semibold text-amber-900 underline">Sair</button>}</div>
               <p className="mt-1 text-xs text-amber-800">Entre com um perfil para ver as permissões de cada função (palavra-passe <code className="font-mono">{DEMO_PASSWORD}</code>).</p>
               <div className="mt-3 grid grid-cols-1 gap-1.5">
                 {DEMO_ACCOUNTS.map((a) => (

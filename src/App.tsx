@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './hooks/useAuth'
 import { Spinner, ToastProvider } from './components/ui'
 import Layout from './components/Layout'
 import Login from './pages/Login'
+import Landing from './pages/Landing'
 import Onboarding from './pages/Onboarding'
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -20,7 +21,14 @@ const Settings = lazy(() => import('./pages/Settings'))
 function Gate() {
   const { loading, user, clinic } = useAuth()
   if (loading) return <div className="min-h-screen"><Spinner label="A iniciar Xpertty Med…" /></div>
-  if (!user) return <Routes><Route path="*" element={<Login />} /></Routes>
+  if (!user) return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/entrar" element={<Login key="in" />} />
+      <Route path="/criar-conta" element={<Login key="up" initial="up" />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
   if (!clinic) return <Routes><Route path="*" element={<Onboarding />} /></Routes>
   return (
     <Suspense fallback={<Spinner />}>

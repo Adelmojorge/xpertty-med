@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, Kanban, Users, CalendarDays, Wallet, FileText, UserCog, Workflow, Sparkles, Settings, LogOut, Menu, X, FlaskConical, ChevronsUpDown } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
-import { db, isDemo } from '../data/source'
+import { db, isDemo, hasBackend, exitDemo } from '../data/source'
 import { ROLE_LABEL, type Perm } from '../lib/permissions'
 import { Logo, cx } from './ui'
 
@@ -68,7 +68,8 @@ export default function Layout() {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 sm:px-8">
           <FlaskConical className="h-4 w-4" />
           <b>Dados de demonstração.</b>
-          <span>{isDemo ? 'Ambiente de demonstração: dados fictícios guardados só neste navegador. Ligue o Supabase para dados reais.' : 'Esta clínica contém registos fictícios. Pode removê-los em Configurações.'}</span>
+          <span>{isDemo ? 'Ambiente de demonstração: dados fictícios guardados só neste navegador.' : 'Esta clínica contém registos fictícios. Pode removê-los em Configurações.'}</span>
+          {isDemo && hasBackend && <button onClick={exitDemo} className="ml-auto rounded-md bg-amber-900 px-2.5 py-1 font-semibold text-white hover:bg-amber-800">Sair da demonstração e criar conta</button>}
         </div>
       )}
       <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-8 sm:py-8"><Outlet /></main>

@@ -8,3 +8,6 @@ body { @apply text-ink-900; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 .prose-ai strong { font-weight: 700; color: #00104D; }
+
+@media (prefers-reduced-motion: reduce) { .animate-marquee, .animate-marquee-slow, .animate-fadein { animation: none !important; } }
+html { scroll-behavior: smooth; }

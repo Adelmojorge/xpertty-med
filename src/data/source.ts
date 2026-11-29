@@ -32,5 +32,13 @@ export interface DataSource {
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
-export const db: DataSource = url && key ? createSupabaseSource(url, key) : createDemoSource()
+const DEMO_FLAG = 'xpertty-demo-mode'
+const demoRequested = (() => { try { return sessionStorage.getItem(DEMO_FLAG) === '1' } catch { return false } })()
+
+export const hasBackend = !!(url && key)
+export const db: DataSource = hasBackend && !demoRequested ? createSupabaseSource(url!, key!) : createDemoSource()
 export const isDemo = db.mode === 'demo'
+
+/** Entra/sai da demonstração (dados fictícios no navegador) sem tocar na base de dados real. */
+export function enterDemo() { try { sessionStorage.setItem(DEMO_FLAG, '1') } catch { /* */ } location.hash = '#/entrar'; location.reload() }
+export function exitDemo() { try { sessionStorage.removeItem(DEMO_FLAG) } catch { /* */ } location.hash = '#/'; location.reload() }
