@@ -1,0 +1,45 @@
+import { createClient } from '@supabase/supabase-js'
+import type { DataSource, Filter } from './source'
+
+export function createSupabaseSource(url: string, key: string): DataSource {
+  const sb = createClient(url, key)
+  const apply = (q: any, f?: Filter) => {
+    if (!f) return q
+    for (const [k, v] of Object.entries(f.eq ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v)
+    for (const [k, v] of Object.entries(f.in ?? {})) q = q.in(k, v)
+    for (const [k, v] of Object.entries(f.gte ?? {})) q = q.gte(k, v)
+    for (const [k, v] of Object.entries(f.lt ?? {})) q = q.lt(k, v)
+    if (f.order) q = q.order(f.order[0], { ascending: f.order[1] === 'asc' })
+    if (f.limit) q = q.limit(f.limit)
+    return q
+  }
+  const ok = <T,>({ data, error }: { data: T; error: any }) => { if (error) throw error; return data }
+
+  return {
+    mode: 'supabase',
+    async getUser() {
+      const { data } = await sb.auth.getUser()
+      const u = data.user
+      return u ? { id: u.id, email: u.email ?? '', name: (u.user_metadata as any)?.full_name } : null
+    },
+    async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password }) as any) },
+    async signUp(email, password, name) {
+      const r = ok(await sb.auth.signUp({ email, password, options: { data: { full_name: name } } }) as any) as any
+      return { needsConfirmation: !r.session }
+    },
+    async signOut() { await sb.auth.signOut() },
+    onAuth(cb) { const { data } = sb.auth.onAuthStateChange(() => cb()); return () => data.subscription.unsubscribe() },
+    async list<T>(table: string, f?: Filter) { return ok(await apply(sb.from(table).select('*'), f)) as T[] },
+    async insert<T>(table: string, row: Record<string, unknown>) { return ok(await sb.from(table).insert(row).select().single()) as T },
+    async insertMany(table, rows) { for (let i = 0; i < rows.length; i += 500) ok(await sb.from(table).insert(rows.slice(i, i + 500)) as any) },
+    async update<T>(table: string, match: Record<string, unknown>, patch: Record<string, unknown>) { return ok(await sb.from(table).update(patch).match(match).select().single()) as T },
+    async remove(table, match) { ok(await sb.from(table).delete().match(match) as any) },
+    async rpc<T>(fn: string, args: Record<string, unknown>) { return ok(await sb.rpc(fn, args)) as T },
+    async ai(clinicId, messages) {
+      const { data, error } = await sb.functions.invoke('xpertty-ai', { body: { clinic_id: clinicId, messages } })
+      if (error) throw error
+      if (data?.error) throw new Error(data.error)
+      return data.answer as string
+    },
+  }
+}
