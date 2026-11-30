@@ -25,7 +25,7 @@ export default function AI() {
     const q = text.trim(); if (!q || busy) return
     const next = [...msgs, { role: 'user' as const, content: q }]
     setMsgs(next); setInput(''); setBusy(true)
-    try { const a = await db.ai(cid, next.filter((m) => !m.error).map(({ role, content }) => ({ role, content })).slice(-10)); setMsgs([...next, { role: 'assistant', content: a }]) }
+    try { const a = await db.ai(cid, next.filter((m) => !m.error).map(({ role, content }) => ({ role, content })).slice(-10), member.role); setMsgs([...next, { role: 'assistant', content: a }]) }
     catch (e) { setMsgs([...next, { role: 'assistant', content: dbError(e), error: true }]) } finally { setBusy(false) }
   }
   const submit = (e: FormEvent) => { e.preventDefault(); ask(input) }
@@ -35,7 +35,7 @@ export default function AI() {
       <PageHeader title="Xpertty AI" subtitle={`Pergunte sobre os dados de ${clinic.name}. As respostas respeitam as permissões do seu perfil.`} />
       <Card className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-5 py-3 text-xs">
-          <span className={cx('rounded-full px-2 py-0.5 font-semibold', isDemo ? 'bg-amber-50 text-amber-800' : 'bg-go-100 text-go-700')}>{isDemo ? 'Modo demonstração: motor de consultas local (sem modelo de linguagem)' : 'Ligada aos dados da clínica'}</span>
+          <span className={cx('rounded-full px-2 py-0.5 font-semibold', isDemo ? 'bg-amber-50 text-amber-800' : 'bg-go-100 text-go-700')}>{isDemo ? 'Modo demonstração: dados fictícios' : 'Ligada aos dados reais da clínica'}</span>
           <span className="flex items-center gap-1 text-ink-500"><ShieldAlert className="h-3.5 w-3.5" />Não faz diagnóstico nem prescrição.</span>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">

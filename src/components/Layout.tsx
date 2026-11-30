@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Kanban, Users, CalendarDays, Wallet, FileText, UserCog, Workflow, Sparkles, Settings, LogOut, KeyRound, Menu, X, FlaskConical, ChevronsUpDown } from 'lucide-react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, Kanban, Users, CalendarDays, Wallet, FileText, UserCog, Workflow, Sparkles, Settings, LogOut, KeyRound, Crown, Eye, Menu, X, FlaskConical, ChevronsUpDown } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { db, isDemo, hasBackend, exitDemo, setRecovering } from '../data/source'
 import { ROLE_LABEL, type Perm } from '../lib/permissions'
@@ -20,9 +20,10 @@ const NAV: { to: string; label: string; icon: any; perm?: Perm }[] = [
 ]
 
 export default function Layout() {
-  const { user, clinic, clinics, member, setClinicId, can, refresh } = useAuth()
+  const { user, clinic, clinics, member, setClinicId, can, refresh, isPlatformAdmin, viewingAsAdmin, memberships } = useAuth()
   const [open, setOpen] = useState(false)
   const nav = useNavigate()
+  const loc = useLocation()
   const items = NAV.filter((n) => !n.perm || can(n.perm))
 
   const sidebar = (
@@ -32,11 +33,17 @@ export default function Layout() {
         <label className="mx-3 mb-3 flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs">
           <ChevronsUpDown className="h-4 w-4 text-white/50" />
           <select value={clinic?.id} onChange={(e) => { setClinicId(e.target.value); nav('/') }} className="w-full bg-transparent font-semibold outline-none [&>option]:text-ink-900">
-            {clinics.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {clinics.map((c) => <option key={c.id} value={c.id}>{c.name}{isPlatformAdmin && !memberships.some((m) => m.clinic_id === c.id) ? ' (cliente)' : ''}{c.status === 'suspensa' ? ' · suspensa' : ''}</option>)}
           </select>
         </label>
       ) : <div className="mx-3 mb-3 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 truncate">{clinic?.name}</div>}
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
+        {isPlatformAdmin && (
+          <NavLink to="/admin" onClick={() => setOpen(false)}
+            className={({ isActive }) => cx('mb-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition', isActive ? 'bg-go text-navy-950' : 'bg-go/15 text-go hover:bg-go/25')}>
+            <Crown className="h-[18px] w-[18px]" />Modo Deus
+          </NavLink>
+        )}
         {items.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}
             className={({ isActive }) => cx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
@@ -65,6 +72,12 @@ export default function Layout() {
         <button onClick={() => setOpen(true)} aria-label="Abrir menu" className="rounded-lg p-1.5 hover:bg-ink-100"><Menu className="h-5 w-5" /></button>
         <Logo />
       </header>
+      {viewingAsAdmin && loc.pathname !== '/admin' && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-go/30 bg-navy-950 px-4 py-2 text-xs text-white sm:px-8">
+          <Eye className="h-4 w-4 text-go" /><b>Modo Deus:</b><span>está a ver <b>{clinic?.name}</b> como proprietário{clinic?.status === 'suspensa' ? ' (clínica suspensa)' : ''}. Registos clínicos ficam ocultos.</span>
+          <button onClick={() => nav('/admin')} className="ml-auto rounded-md bg-go px-2.5 py-1 font-bold text-navy-950 hover:bg-white">Voltar ao Modo Deus</button>
+        </div>
+      )}
       {(isDemo || clinic?.has_demo_data) && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 sm:px-8">
           <FlaskConical className="h-4 w-4" />

@@ -11,6 +11,7 @@ export interface Clinic {
   id: string; name: string; nif?: string | null; specialty: string; city?: string | null; phone?: string | null
   email?: string | null; address?: string | null; currency: string; timezone: string; monthly_goal: number
   max_discount_pct: number; opening_hour: number; closing_hour: number; has_demo_data: boolean; created_at: string
+  status?: 'ativa' | 'suspensa'; plan?: string; admin_notes?: string | null
 }
 export interface Member {
   clinic_id: string; user_id: string; role: Role; full_name: string; email: string; phone?: string | null

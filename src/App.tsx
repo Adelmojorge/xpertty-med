@@ -19,9 +19,11 @@ const Team = lazy(() => import('./pages/Team'))
 const Automations = lazy(() => import('./pages/Automations'))
 const AI = lazy(() => import('./pages/AI'))
 const Settings = lazy(() => import('./pages/Settings'))
+const Admin = lazy(() => import('./pages/Admin'))
+import Suspended from './pages/Suspended'
 
 function Gate() {
-  const { loading, user, clinic } = useAuth()
+  const { loading, user, clinic, isPlatformAdmin } = useAuth()
   if (loading) return <div className="min-h-screen"><Spinner label="A iniciar Xpertty Med…" /></div>
   if (!user) return (
     <Routes>
@@ -32,6 +34,7 @@ function Gate() {
     </Routes>
   )
   if (isRecovering()) return <NewPassword />
+  if (clinic?.status === 'suspensa' && !isPlatformAdmin) return <Suspended />
   if (!clinic) return <Routes><Route path="*" element={<Onboarding />} /></Routes>
   return (
     <Suspense fallback={<Spinner />}>
@@ -47,6 +50,7 @@ function Gate() {
           <Route path="automacoes" element={<Automations />} />
           <Route path="ai" element={<AI />} />
           <Route path="configuracoes" element={<Settings />} />
+          <Route path="admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

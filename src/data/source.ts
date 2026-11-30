@@ -29,7 +29,7 @@ export interface DataSource {
   update<T>(table: string, match: Record<string, unknown>, patch: Record<string, unknown>): Promise<T>
   remove(table: string, match: Record<string, unknown>): Promise<void>
   rpc<T>(fn: string, args: Record<string, unknown>): Promise<T>
-  ai(clinicId: string, messages: { role: 'user' | 'assistant'; content: string }[]): Promise<string>
+  ai(clinicId: string, messages: { role: 'user' | 'assistant'; content: string }[], userRole?: import('../lib/types').Role): Promise<string>
   resetDemo?(): void
 }
 

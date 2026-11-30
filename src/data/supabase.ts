@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import type { DataSource, Filter } from './source'
+import { localAnswer } from '../lib/ai-local'
 
 export function createSupabaseSource(url: string, key: string): DataSource {
   // Link de recuperação: o Supabase devolve #access_token=...&type=recovery. Marca o modo de recuperação
@@ -27,7 +28,7 @@ export function createSupabaseSource(url: string, key: string): DataSource {
   }
   const ok = <T,>({ data, error }: { data: T; error: any }) => { if (error) throw error; return data }
 
-  return {
+  const api: DataSource = {
     mode: 'supabase',
     async getUser() {
       // getSession lê a sessão local (rápido e sem rede); o servidor valida o token em cada pedido via RLS.
@@ -48,17 +49,30 @@ export function createSupabaseSource(url: string, key: string): DataSource {
     // Importante: não chamar métodos do Supabase dentro do callback de onAuthStateChange (bloqueia o cliente).
     // Por isso o callback da app corre no próximo ciclo do event loop.
     onAuth(cb) { const { data } = sb.auth.onAuthStateChange(() => { setTimeout(cb, 0) }); return () => data.subscription.unsubscribe() },
-    async list<T>(table: string, f?: Filter) { return ok(await apply(sb.from(table).select('*'), f)) as T[] },
+    // O Supabase devolve no máximo 1000 linhas por pedido: paginamos para os totais ficarem certos.
+    async list<T>(table: string, f?: Filter) {
+      if (f?.limit) return ok(await apply(sb.from(table).select('*'), f)) as T[]
+      const page = 1000, out: T[] = []
+      for (let from = 0; ; from += page) {
+        const rows = ok(await apply(sb.from(table).select('*'), f).range(from, from + page - 1)) as T[]
+        out.push(...rows)
+        if (rows.length < page) return out
+      }
+    },
     async insert<T>(table: string, row: Record<string, unknown>) { return ok(await sb.from(table).insert(row).select().single()) as T },
     async insertMany(table, rows) { for (let i = 0; i < rows.length; i += 500) ok(await sb.from(table).insert(rows.slice(i, i + 500)) as any) },
     async update<T>(table: string, match: Record<string, unknown>, patch: Record<string, unknown>) { return ok(await sb.from(table).update(patch).match(match).select().single()) as T },
     async remove(table, match) { ok(await sb.from(table).delete().match(match) as any) },
     async rpc<T>(fn: string, args: Record<string, unknown>) { return ok(await sb.rpc(fn, args)) as T },
-    async ai(clinicId, messages) {
-      const { data, error } = await sb.functions.invoke('xpertty-ai', { body: { clinic_id: clinicId, messages } })
-      if (error) throw error
-      if (data?.error) throw new Error(data.error)
-      return data.answer as string
+    async ai(clinicId, messages, userRole) {
+      // 1.º tenta a IA completa (edge function). Se ainda não estiver instalada, usa o motor de consultas local
+      // sobre os mesmos dados reais (as leituras continuam a passar pela RLS do utilizador).
+      try {
+        const { data, error } = await sb.functions.invoke('xpertty-ai', { body: { clinic_id: clinicId, messages } })
+        if (!error && data?.answer) return data.answer as string
+      } catch { /* função não instalada */ }
+      return localAnswer(messages[messages.length - 1]?.content ?? '', api, clinicId, userRole)
     },
   }
+  return api
 }

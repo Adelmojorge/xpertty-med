@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { BarChart3, CalendarCheck2, MessageCircle, ShieldCheck, Sparkles } from 'lucide-react'
 import { db, isDemo, hasBackend, exitDemo } from '../data/source'
 import { Link } from 'react-router-dom'
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../data/demo'
+import { DEMO_ACCOUNTS, DEMO_ADMIN, DEMO_PASSWORD } from '../data/demo'
 import { ROLE_LABEL } from '../lib/permissions'
 import { dbError } from '../lib/format'
 import { Button, ErrorBox, Field, Input, Logo, Tabs } from '../components/ui'
@@ -73,6 +73,9 @@ export default function Login({ initial = 'in' }: { initial?: 'in' | 'up' }) {
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-amber-900">MODO DEMONSTRAÇÃO — dados fictícios</p>{hasBackend && <button onClick={exitDemo} className="text-xs font-semibold text-amber-900 underline">Sair</button>}</div>
               <p className="mt-1 text-xs text-amber-800">Entre com um perfil para ver as permissões de cada função (palavra-passe <code className="font-mono">{DEMO_PASSWORD}</code>).</p>
               <div className="mt-3 grid grid-cols-1 gap-1.5">
+                <button disabled={busy} onClick={() => quick(DEMO_ADMIN.email)} className="flex items-center justify-between rounded-lg bg-navy-950 px-3 py-2 text-left text-xs text-white hover:ring-2 hover:ring-go/40 disabled:opacity-50">
+                  <span className="font-semibold text-go">Modo Deus (plataforma)</span><span className="text-white/60">{DEMO_ADMIN.email}</span>
+                </button>
                 {DEMO_ACCOUNTS.map((a) => (
                   <button key={a.email} disabled={busy} onClick={() => quick(a.email)} className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-left text-xs hover:ring-2 hover:ring-navy/20 disabled:opacity-50">
                     <span className="font-semibold text-ink-900">{ROLE_LABEL[a.role]}</span><span className="text-ink-500">{a.email}</span>

@@ -9,7 +9,7 @@ import type { AuthUser, Role } from '../lib/types'
 import { generateDemo } from './seed'
 import { localAnswer } from '../lib/ai-local'
 
-const KEY = 'xpertty-med-demo-v1'
+const KEY = 'xpertty-med-demo-v2'
 const SESSION = 'xpertty-med-demo-session'
 type Row = Record<string, any>
 type Store = { users: { id: string; email: string; password: string; name: string }[]; t: Record<string, Row[]> }
@@ -24,6 +24,8 @@ export const DEMO_ACCOUNTS: { email: string; name: string; role: Role; clinical?
   { email: 'financeiro@demo.xpertty.ao', name: 'Pedro Bastos', role: 'finance' },
 ]
 export const DEMO_PASSWORD = 'demo1234'
+export const DEMO_ADMIN = { email: 'deus@demo.xpertty.ao', name: 'Administrador da plataforma' }
+const PLATFORM_ADMINS = ['adelmojorgee@gmail.com', DEMO_ADMIN.email]
 
 const uid = () => crypto.randomUUID()
 const nowIso = () => new Date().toISOString()
@@ -44,7 +46,7 @@ function defaultAutomations(c: string) {
   return a.map(([kind, name, offset_hours, body_preview]) => ({ id: uid(), clinic_id: c, kind, name, enabled: false, channel: 'whatsapp', offset_hours, template_name: null, body_preview, created_at: nowIso() }))
 }
 function newClinic(name: string, specialty: string, city: string, phone: string, email: string): Row {
-  return { id: uid(), name, nif: null, specialty, city, phone, email, address: null, currency: 'AOA', timezone: 'Africa/Luanda', monthly_goal: 0, max_discount_pct: 10, opening_hour: 8, closing_hour: 19, has_demo_data: false, created_at: nowIso() }
+  return { id: uid(), name, nif: null, specialty, city, phone, email, address: null, currency: 'AOA', timezone: 'Africa/Luanda', monthly_goal: 0, max_discount_pct: 10, opening_hour: 8, closing_hour: 19, has_demo_data: false, status: 'ativa', plan: 'essencial', admin_notes: null, created_at: nowIso() }
 }
 
 function buildInitial(): Store {
@@ -65,6 +67,7 @@ function buildInitial(): Store {
   for (const [k, rows] of Object.entries(g)) s.t[k].push(...(rows as Row[]))
   s.t.patient_clinical_records.push({ id: uid(), clinic_id: clinic.id, patient_id: g.patients[0].id, professional_id: g.professionals[0].id, author_id: ids.professional, record_type: 'anamnese', content: 'Anamnese de demonstração: sem alergias conhecidas declaradas; hipertensão controlada (informação fictícia).', created_at: nowIso() })
 
+  s.users.push({ id: uid(), email: DEMO_ADMIN.email, password: DEMO_PASSWORD, name: DEMO_ADMIN.name })
   // Segunda clínica — existe para demonstrar o isolamento (nenhum utilizador acima a consegue ver)
   const other: Row = { ...newClinic('Clínica Vida Benguela', 'medica', 'Benguela', '+244 925 000 222', 'geral@vida.ao'), has_demo_data: true }
   s.t.clinics.push(other)
@@ -90,13 +93,25 @@ export function createDemoSource(): DataSource {
   const setSession = (id: string | null) => { sessionUser = id; try { id ? localStorage.setItem(SESSION, id) : localStorage.removeItem(SESSION) } catch { /* */ } listeners.forEach((f) => f()) }
 
   // ---- "RLS" ----
-  const member = (clinicId: string) => store.t.clinic_members.find((m) => m.clinic_id === clinicId && m.user_id === sessionUser && m.active)
+  const me = () => store.users.find((u) => u.id === sessionUser)
+  const isAdmin = () => { const u = me(); return !!u && PLATFORM_ADMINS.includes(u.email.toLowerCase()) }
+  const clinicOf = (id: string) => store.t.clinics.find((c) => c.id === id)
+  // Membro de clínica ativa; o administrador da plataforma atua como proprietário sem acesso clínico.
+  const member = (clinicId: string): Row | undefined => {
+    const m = store.t.clinic_members.find((x) => x.clinic_id === clinicId && x.user_id === sessionUser && x.active)
+    if (m && clinicOf(clinicId)?.status !== 'suspensa') return m
+    if (isAdmin() && clinicOf(clinicId)) return { clinic_id: clinicId, user_id: sessionUser, role: 'owner', clinical_access: m?.clinical_access ?? false, active: true }
+    return undefined
+  }
+  const memberAny = (clinicId: string) => isAdmin() || store.t.clinic_members.some((x) => x.clinic_id === clinicId && x.user_id === sessionUser && x.active)
   const roleIn = (c: string, roles: Role[]) => { const m = member(c); return !!m && roles.includes(m.role) }
   const MG: Role[] = ['owner', 'admin'], FR: Role[] = ['owner', 'admin', 'receptionist'], FI: Role[] = ['owner', 'admin', 'finance'], QE: Role[] = ['owner', 'admin', 'receptionist', 'professional'], ALL: Role[] = ['owner', 'admin', 'receptionist', 'professional', 'finance']
   type Op = 'sel' | 'ins' | 'upd' | 'del'
   const allowed = (table: string, op: Op, row: Row): boolean => {
     const c = table === 'clinics' ? row.id : row.clinic_id
-    if (!sessionUser || !member(c)) return false
+    if (!sessionUser) return false
+    if ((table === 'clinics' || table === 'clinic_members') && op === 'sel') return memberAny(c)
+    if (!member(c)) return false
     const sel = op === 'sel'
     switch (table) {
       case 'clinics': return sel || (op === 'upd' && roleIn(c, MG))
@@ -302,6 +317,33 @@ export function createDemoSource(): DataSource {
           if (q.lead_id) { const l = store.t.leads.find((x) => x.id === q.lead_id); if (l) { const old = { ...l }; l.stage = 'vendido'; after('leads', l, old) } }
           return t.id as T
         }
+        if (fn === 'is_platform_admin') return isAdmin() as T
+        if (fn.startsWith('admin_') && !isAdmin()) throw new Error('Sem permissão')
+        const ago = (d: number) => new Date(Date.now() - d * 86400000).toISOString()
+        const revenue30 = (cid?: string) => store.t.payments.filter((p) => (!cid || p.clinic_id === cid) && p.paid_at > ago(30) && store.t.transactions.find((t) => t.id === p.transaction_id)?.kind === 'receita').reduce((s, p) => s + Number(p.amount), 0)
+        if (fn === 'admin_overview') return {
+          clinicas: store.t.clinics.length, ativas: store.t.clinics.filter((c) => c.status !== 'suspensa').length, suspensas: store.t.clinics.filter((c) => c.status === 'suspensa').length,
+          utilizadores: store.users.length, novos_7d: 0, pacientes: store.t.patients.length,
+          consultas_30d: store.t.appointments.filter((a) => a.starts_at > ago(30) && a.starts_at < nowIso()).length, receita_30d: revenue30(),
+        } as T
+        if (fn === 'admin_clinics') return store.t.clinics.map((c) => {
+          const owner = store.t.clinic_members.find((m) => m.clinic_id === c.id && m.role === 'owner')
+          return { ...c, owner_name: owner?.full_name ?? null, owner_email: owner?.email ?? null,
+            members: store.t.clinic_members.filter((m) => m.clinic_id === c.id && m.active).length,
+            patients: store.t.patients.filter((p) => p.clinic_id === c.id).length,
+            appointments_30d: store.t.appointments.filter((a) => a.clinic_id === c.id && a.starts_at > ago(30)).length,
+            revenue_30d: revenue30(c.id), last_activity: c.created_at }
+        }) as T
+        if (fn === 'admin_users') return store.users.map((u) => ({ id: u.id, email: u.email, full_name: u.name, created_at: null, last_sign_in_at: null, confirmed: true,
+          is_admin: PLATFORM_ADMINS.includes(u.email.toLowerCase()),
+          clinics: store.t.clinic_members.filter((m) => m.user_id === u.id).map((m) => ({ id: m.clinic_id, name: clinicOf(m.clinic_id)?.name, role: m.role, active: m.active })) })) as T
+        if (fn === 'admin_update_clinic') { const c = clinicOf(a._id); if (!c) throw new Error('Clínica não encontrada'); if (a._status) c.status = a._status; if (a._plan) c.plan = a._plan; c.admin_notes = a._notes ?? null; return null as T }
+        if (fn === 'admin_delete_clinic') {
+          const c = clinicOf(a._id); if (!c) throw new Error('Clínica não encontrada')
+          if (a._confirm_name !== c.name) throw new Error('O nome de confirmação não corresponde')
+          for (const t of TABLES) if (t !== 'clinics') store.t[t] = store.t[t].filter((r) => r.clinic_id !== c.id)
+          store.t.clinics = store.t.clinics.filter((x) => x.id !== c.id); return null as T
+        }
         if (fn === 'clear_demo_data') {
           if (!roleIn(a._clinic, MG)) deny()
           for (const t of ['payments', 'transactions', 'quotes', 'appointments', 'leads', 'patients']) store.t[t] = store.t[t].filter((r) => !(r.clinic_id === a._clinic && r.is_demo))
@@ -313,7 +355,7 @@ export function createDemoSource(): DataSource {
         throw new Error('Função desconhecida: ' + fn)
       })
     },
-    async ai(clinicId, messages) {
+    async ai(clinicId, messages, _role) {
       await delay(0)
       const q = messages[messages.length - 1]?.content ?? ''
       return localAnswer(q, api, clinicId, member(clinicId)?.role)
