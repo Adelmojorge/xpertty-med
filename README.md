@@ -34,7 +34,7 @@ sempre a faixa **"Dados de demonstração"**.
 2. Aplique as migrações, por ordem, no SQL Editor ou com a CLI:
    ```bash
    supabase link --project-ref SEU_REF
-   supabase db push            # aplica supabase/migrations/0001..0003
+   supabase db push            # aplica supabase/migrations/0001..0004
    ```
 3. Copie `.env.example` para `.env` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
 4. Xpertty AI (opcional):
@@ -114,6 +114,23 @@ A arquitetura está pronta (tabelas `integrations`, `automations`, `message_outb
 assinatura, envio por template), mas **nada é enviado nem simulado** sem uma conta WhatsApp Business Platform
 verificada, templates aprovados e o token configurado no servidor. A página Automações mostra apenas uma
 pré-visualização do que seria gerado.
+
+## Modo Deus (administração da plataforma)
+
+Contas listadas na tabela `platform_admins` (inicialmente `adelmojorgee@gmail.com`, com email confirmado) veem o item
+**Modo Deus** no menu:
+
+- indicadores da plataforma (clínicas, utilizadores, consultas e receita dos últimos 30 dias, sem dados de demonstração);
+- lista de todas as clínicas com proprietário, plano, estado, equipa, pacientes e atividade;
+- **Ver**: abre qualquer clínica como proprietário (dashboard, CRM, agenda, financeiro, equipa, configurações);
+- **Gerir**: mudar plano (teste/essencial/profissional/premium), suspender/reativar, notas internas, apagar (com confirmação pelo nome);
+- lista de todos os utilizadores, com clínicas, funções, confirmação de email e último acesso.
+
+Regras: tudo é verificado na base de dados (`is_platform_admin()`); uma clínica suspensa deixa de aceder ao sistema mas
+mantém os dados; os **registos clínicos** (anamnese/evolução) nunca são visíveis ao administrador da plataforma.
+Para acrescentar outro administrador: `insert into platform_admins(email) values ('email@exemplo.com');`
+
+Na demonstração, a conta `deus@demo.xpertty.ao` (palavra-passe `demo1234`) mostra o Modo Deus com dados fictícios.
 
 ## 4. Engenharia reversa da JDP Med → o que a Xpertty Med cobre
 
