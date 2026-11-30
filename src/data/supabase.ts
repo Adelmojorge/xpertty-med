@@ -5,6 +5,14 @@ export function createSupabaseSource(url: string, key: string): DataSource {
   // Link de recuperação: o Supabase devolve #access_token=...&type=recovery. Marca o modo de recuperação
   // antes de o cliente consumir o hash, para a app mostrar o ecrã "Nova palavra-passe".
   if (/type=recovery/.test(location.hash)) { try { sessionStorage.setItem('xpertty-recovery', '1') } catch { /* */ } }
+  // Link expirado/inválido: o Supabase devolve #error=...&error_description=... — guardamos para mostrar no login.
+  if (/error_description=/.test(location.hash)) {
+    const p = new URLSearchParams(location.hash.slice(1))
+    const code = p.get('error_code')
+    const msg = code === 'otp_expired' ? 'O link expirou ou já foi usado. Peça um novo link de recuperação.' : (p.get('error_description') ?? 'Link inválido.').replace(/\+/g, ' ')
+    try { sessionStorage.setItem('xpertty-auth-error', msg); sessionStorage.removeItem('xpertty-recovery') } catch { /* */ }
+    history.replaceState(null, '', location.pathname + '#/entrar')
+  }
   const sb = createClient(url, key, { auth: { flowType: 'implicit', detectSessionInUrl: true } })
   sb.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') { try { sessionStorage.setItem('xpertty-recovery', '1') } catch { /* */ } } })
   const apply = (q: any, f?: Filter) => {
@@ -22,8 +30,9 @@ export function createSupabaseSource(url: string, key: string): DataSource {
   return {
     mode: 'supabase',
     async getUser() {
-      const { data } = await sb.auth.getUser()
-      const u = data.user
+      // getSession lê a sessão local (rápido e sem rede); o servidor valida o token em cada pedido via RLS.
+      const { data } = await sb.auth.getSession()
+      const u = data.session?.user
       return u ? { id: u.id, email: u.email ?? '', name: (u.user_metadata as any)?.full_name } : null
     },
     async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password }) as any) },
@@ -36,7 +45,9 @@ export function createSupabaseSource(url: string, key: string): DataSource {
       ok(await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}/` }) as any)
     },
     async updatePassword(password) { ok(await sb.auth.updateUser({ password }) as any) },
-    onAuth(cb) { const { data } = sb.auth.onAuthStateChange(() => cb()); return () => data.subscription.unsubscribe() },
+    // Importante: não chamar métodos do Supabase dentro do callback de onAuthStateChange (bloqueia o cliente).
+    // Por isso o callback da app corre no próximo ciclo do event loop.
+    onAuth(cb) { const { data } = sb.auth.onAuthStateChange(() => { setTimeout(cb, 0) }); return () => data.subscription.unsubscribe() },
     async list<T>(table: string, f?: Filter) { return ok(await apply(sb.from(table).select('*'), f)) as T[] },
     async insert<T>(table: string, row: Record<string, unknown>) { return ok(await sb.from(table).insert(row).select().single()) as T },
     async insertMany(table, rows) { for (let i = 0; i < rows.length; i += 500) ok(await sb.from(table).insert(rows.slice(i, i + 500)) as any) },

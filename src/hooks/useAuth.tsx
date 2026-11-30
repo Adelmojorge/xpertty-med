@@ -25,13 +25,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [clinicId, setClinicIdState] = useState<string | null>(() => { try { return localStorage.getItem(ACTIVE) } catch { return null } })
 
   const refresh = useCallback(async () => {
-    const u = await db.getUser()
-    setUser(u)
-    if (!u) { setMemberships([]); setClinics([]); setLoading(false); return }
-    try { await db.rpc('accept_invitations', {}) } catch { /* sem convites */ }
-    const [ms, cs] = await Promise.all([db.list<Member>('clinic_members', { eq: { user_id: u.id, active: true } }), db.list<Clinic>('clinics')])
-    setMemberships(ms); setClinics(cs.filter((c) => ms.some((m) => m.clinic_id === c.id)))
-    setLoading(false)
+    try {
+      const u = await db.getUser()
+      setUser(u)
+      if (!u) { setMemberships([]); setClinics([]); return }
+      try { await db.rpc('accept_invitations', {}) } catch { /* sem convites */ }
+      const [ms, cs] = await Promise.all([db.list<Member>('clinic_members', { eq: { user_id: u.id, active: true } }), db.list<Clinic>('clinics')])
+      setMemberships(ms); setClinics(cs.filter((c) => ms.some((m) => m.clinic_id === c.id)))
+    } catch (e) {
+      console.error('[auth] refresh falhou', e)
+    } finally {
+      setLoading(false)   // nunca deixar a app presa no ecrã de carregamento
+    }
   }, [])
 
   useEffect(() => { refresh(); return db.onAuth(() => { setLoading(true); refresh() }) }, [refresh])

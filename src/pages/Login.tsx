@@ -10,7 +10,8 @@ import { Button, ErrorBox, Field, Input, Logo, Tabs } from '../components/ui'
 export default function Login({ initial = 'in' }: { initial?: 'in' | 'up' }) {
   const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(initial)
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [name, setName] = useState('')
-  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [info, setInfo] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false), [info, setInfo] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(() => { try { const m = sessionStorage.getItem('xpertty-auth-error'); sessionStorage.removeItem('xpertty-auth-error'); return m } catch { return null } })
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr(null); setInfo(null)
